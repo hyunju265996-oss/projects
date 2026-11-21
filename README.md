@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | 프로젝트 목록 | `/` | https://hyunju265996-oss.github.io/projects/ |
 | 🐉 여행펫 | `trippet/` | https://hyunju265996-oss.github.io/projects/trippet/ |
-| 🏛️ 고용24 개선안 · KRDS 실습 | `krds/` | https://hyunju265996-oss.github.io/projects/krds/ |
+| 🏛️ 고용24 개선안 · KRDS 실습 | `krds/` | https://hyunju265996-oss.github.io/projects/krds/ (파일 하나 버전: `krds/krds.html`) |
 | 🎨 컬러 헌트 | `color/` | https://hyunju265996-oss.github.io/projects/color/ |
 | ✈️ TRIPMATE | `popopo/` | https://hyunju265996-oss.github.io/projects/popopo/ |
 

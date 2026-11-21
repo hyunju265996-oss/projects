@@ -40,6 +40,11 @@
 
   function load(lang) {
     if (cache[lang]) return Promise.resolve(cache[lang]);
+    // Single-file build (krds.html) embeds all locales — use them directly.
+    if (window.__KRDS_LOCALES__ && window.__KRDS_LOCALES__[lang]) {
+      cache[lang] = flatten(window.__KRDS_LOCALES__[lang]);
+      return Promise.resolve(cache[lang]);
+    }
     var viaFetch = location.protocol === 'file:'
       ? Promise.reject(new Error('file protocol'))
       : fetch('locales/' + lang + '.json', { cache: 'no-cache' }).then(function (r) {

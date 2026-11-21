@@ -51,6 +51,16 @@ JSON을 고친 뒤 아래 명령으로 다시 만들어 주세요.
 node scripts/build-locales.mjs
 ```
 
+## 파일 하나로 열기 (`krds.html`)
+
+`index.html` 은 같은 폴더의 `styles.css`, `app.js`, `assets/` 등을 함께 불러오기 때문에 **파일만 따로 열면 화면이 깨져요.**
+파일 하나로 보내거나 바로 열어 볼 때는 CSS·스크립트·번역·이미지를 모두 넣은 **`krds.html`** 을 쓰세요.
+소스를 고친 뒤에는 아래 명령으로 다시 만들어요.
+
+```bash
+node scripts/build-standalone.mjs
+```
+
 ## 원본에서 바꾼 부분 (문제 소지가 있는 정보만)
 
 - 로고: 정부 상징(태극 엠블럼) → 실습용 중립 로고(`assets/logo-mark.svg`). 상단 공지의 태극기 아이콘 → 안내 아이콘.
