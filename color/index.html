@@ -1,0 +1,1195 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>컬러 헌트</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
+<style>
+/* 디자인 시스템: 맛집 지도와 같은 토큰(색·글꼴·둥글기·그림자)을 씁니다. */
+:root{
+  --bg:#F6F5F2;
+  --panel:#FFFFFF;
+  --panel2:#F1EFEA;
+  --line:#E3E0D8;
+  --fg:#1E1D1A;
+  --muted:#6E6A61;
+  --accent:#E8552F;
+  --accent-fg:#FFFFFF;
+  --star:#F2A900;
+  --ok:#1F8A4C;
+  --danger:#C8323C;
+  --shadow:0 6px 24px #0000001F;
+  --font:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#121212;--panel:#1C1C1E;--panel2:#262628;--line:#343438;--fg:#F2F2F0;--muted:#A3A09A;
+    --accent:#FF6B43;--accent-fg:#1A0E0A;--star:#FFC233;--ok:#4CC37E;--danger:#FF6B74;
+    --shadow:0 6px 24px #00000080;color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#121212;--panel:#1C1C1E;--panel2:#262628;--line:#343438;--fg:#F2F2F0;--muted:#A3A09A;
+  --accent:#FF6B43;--accent-fg:#1A0E0A;--star:#FFC233;--ok:#4CC37E;--danger:#FF6B74;
+  --shadow:0 6px 24px #00000080;color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:15px;overflow:hidden;-webkit-tap-highlight-color:transparent}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+h1,h2,h3{margin:0}
+.sub{color:var(--muted);font-size:13px}
+
+/* 공통 컴포넌트 (맛집 지도와 동일) */
+.btn{border:0;border-radius:12px;padding:10px 14px;background:var(--accent);color:var(--accent-fg);font-weight:700;white-space:nowrap}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.ghost{background:var(--panel2);color:var(--fg);border:1px solid var(--line);font-weight:500}
+.btn.big{width:100%;padding:14px;font-size:17px;border-radius:14px}
+.icon-btn{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:6px 10px;font-size:13px;color:var(--muted)}
+.icon-btn:hover{color:var(--fg)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{flex:none;border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:6px 12px;font-size:13px}
+.chip:hover{border-color:var(--fg)}
+.chip[aria-pressed="true"]{background:var(--fg);color:var(--panel);border-color:var(--fg)}
+.seg{display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--panel2)}
+.seg button{flex:1;border:0;background:none;padding:9px 6px;font-size:14px;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--fg);color:var(--panel);font-weight:700}
+input.field,select.field{width:100%;padding:9px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);outline:none}
+input.field:focus,select.field:focus{border-color:var(--accent)}
+
+/* 레이아웃 */
+.stage{position:fixed;inset:0}
+#map{position:absolute;inset:0;z-index:0}
+#pano{position:absolute;inset:0;z-index:1;background:#000}
+body:not(.playing) #pano{visibility:hidden}
+
+/* 설정 카드 */
+.setup-card{position:absolute;top:16px;left:16px;bottom:16px;width:380px;z-index:4;background:var(--panel);border-radius:18px;box-shadow:var(--shadow);display:flex;flex-direction:column;overflow:hidden}
+.setup-card header{padding:18px 18px 12px;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.brand h1{font-size:21px;font-weight:900;letter-spacing:-.3px}
+.brand h1 span{color:var(--accent)}
+.brand .tools{display:flex;gap:6px}
+.tagline{margin-top:6px;font-size:13px;color:var(--muted);line-height:1.5}
+.rainbow{height:4px;border-radius:2px;margin-top:12px;background:linear-gradient(90deg,#E53935,#FB8C00,#FDD835,#43A047,#1E88E5,#8E24AA,#EC407A)}
+.setup-body{flex:1;overflow-y:auto;padding:6px 18px 18px}
+.step{padding:14px 0;border-bottom:1px solid var(--line)}
+.step:last-child{border-bottom:0}
+.step h3{font-size:15px;display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.step h3 .n{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--accent);color:var(--accent-fg);font-size:12px}
+.step .hint{font-size:13px;color:var(--muted);margin:0 0 10px;line-height:1.5}
+.start-box{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:var(--panel2);font-size:13px;margin-top:10px;line-height:1.4}
+.start-box.ok{box-shadow:inset 0 0 0 1px var(--ok)}
+.start-box .e{font-size:20px}
+.names{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.names .row{display:flex;gap:6px;align-items:center}
+.names .row .pn{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--panel2);font-size:13px;font-weight:700}
+.names .row button{flex:none;width:34px;height:38px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--muted)}
+.setup-foot{padding:12px 18px 18px;border-top:1px solid var(--line)}
+.challenge{margin:14px 0 0;padding:12px;border-radius:14px;background:var(--panel2);box-shadow:inset 0 0 0 1px var(--accent);font-size:13px;line-height:1.6}
+.challenge b{color:var(--accent)}
+
+/* 오버레이 카드 (룰렛·차례·결과·안내) */
+.overlay{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:16px;background:#0000008C;overflow-y:auto}
+.card{width:100%;max-width:440px;background:var(--panel);border-radius:22px;padding:24px;box-shadow:var(--shadow)}
+.card.center{text-align:center}
+.card h2{font-size:24px;font-weight:900;margin:6px 0}
+.card p{line-height:1.6}
+.card .btn.big{margin-top:16px}
+.wheel{width:150px;height:150px;border-radius:50%;margin:18px auto 14px;border:8px solid var(--panel2);box-shadow:var(--shadow),inset 0 0 0 4px #FFFFFF55;transition:background .08s}
+.wheel.land{animation:land .6s ease}
+@keyframes land{40%{transform:scale(1.15)}70%{transform:scale(.97)}}
+.range{height:12px;border-radius:6px;margin:10px auto 4px;max-width:260px}
+.stars{color:var(--star);letter-spacing:2px}
+.rules{list-style:none;padding:0;margin:16px 0 0;text-align:left;display:grid;gap:8px}
+.rules li{padding:10px 12px;border-radius:12px;background:var(--panel2);font-size:14px;line-height:1.5}
+.target-chip{display:inline-flex;align-items:center;gap:8px;padding:6px 14px 6px 6px;border-radius:999px;background:var(--panel2);font-weight:700;margin-top:6px}
+.target-chip i{width:26px;height:26px;border-radius:50%;display:inline-block;box-shadow:inset 0 0 0 2px #FFFFFF66}
+
+/* 게임 화면 HUD */
+.hud{position:absolute;top:12px;left:12px;right:12px;z-index:5;display:flex;gap:10px;align-items:flex-start;pointer-events:none}
+.hud > *{pointer-events:auto}
+.hud .box{background:var(--panel);border-radius:16px;box-shadow:var(--shadow);padding:10px 12px}
+.target{display:flex;align-items:center;gap:10px}
+.target .sw{width:40px;height:40px;border-radius:50%;flex:none;box-shadow:inset 0 0 0 3px #FFFFFF66}
+.target b{display:block;font-size:16px}
+.target .sub{font-size:12px;max-width:180px}
+.progress{flex:0 1 360px;margin:0 auto;display:flex;flex-direction:column;align-items:center;gap:6px}
+.progress .count{font-size:22px;font-weight:900;line-height:1}
+.progress .count small{font-size:14px;color:var(--muted);font-weight:500}
+.dots{display:flex;gap:4px}
+.dots i{width:14px;height:14px;border-radius:50%;background:var(--panel2);box-shadow:inset 0 0 0 1px var(--line)}
+.dots i.on{box-shadow:inset 0 0 0 2px #FFFFFFAA;animation:pop .4s ease}
+@keyframes pop{50%{transform:scale(1.6)}}
+.timer{text-align:right}
+.timer .t{font-size:22px;font-weight:900;font-variant-numeric:tabular-nums;line-height:1}
+.timer .t.warn{color:var(--danger)}
+.timer .pen{font-size:12px;color:var(--danger);min-height:16px}
+.timer .row{display:flex;gap:6px;justify-content:flex-end;margin-top:6px}
+.who{font-size:12px;color:var(--muted);margin-bottom:4px}
+body:not(.playing) .hud,body:not(.playing) .find{display:none}
+body.playing .setup-card{display:none}
+.find{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);z-index:5;display:flex;flex-direction:column;align-items:center;gap:6px}
+.find button{width:84px;height:84px;border-radius:50%;border:5px solid var(--panel);background:var(--accent);color:var(--accent-fg);font-size:34px;box-shadow:var(--shadow);transition:transform .1s}
+.find button:active{transform:scale(.92)}
+.find span{background:var(--panel);border-radius:999px;padding:4px 12px;font-size:13px;font-weight:700;box-shadow:var(--shadow)}
+body.playing #map{left:12px;bottom:12px;top:auto;right:auto;width:240px;height:170px;border-radius:16px;overflow:hidden;z-index:4;box-shadow:var(--shadow);border:3px solid var(--panel)}
+body.picking .hud .sw,body.picking .dots,body.picking #map,body.picking .find,body.picking .flash,body.picking .target-chip{visibility:hidden}
+
+/* 정답/오답 알림 */
+.flash{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:8;background:var(--panel);border-radius:20px;padding:16px 20px;box-shadow:var(--shadow);text-align:center;min-width:220px;pointer-events:none;animation:flash .25s ease}
+@keyframes flash{from{transform:translate(-50%,-50%) scale(.7);opacity:0}}
+.flash .big{font-size:22px;font-weight:900}
+.flash .pair{display:flex;justify-content:center;gap:14px;margin-top:10px;font-size:11px;color:var(--muted)}
+.flash .pair i{display:block;width:44px;height:44px;border-radius:50%;margin:0 auto 4px;box-shadow:inset 0 0 0 3px #FFFFFF66}
+.flash.bad .big{color:var(--danger)}
+.flash.good .big{color:var(--ok)}
+
+/* 사진 찍어 고르기 (스포이드가 없는 기기) */
+.snap{position:fixed;inset:0;z-index:15;background:#000E;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px}
+.snap .cap{color:#fff;font-weight:700;text-align:center;line-height:1.5}
+.snap .cap small{display:block;font-weight:400;opacity:.75}
+.snap .frame{position:relative;max-width:100%;max-height:72dvh}
+.snap canvas{display:block;border-radius:14px;cursor:crosshair;touch-action:manipulation}
+.snap .ring{position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px #000A;pointer-events:none}
+.snap .acts{display:flex;gap:8px}
+
+/* 마커 */
+.start-pin{font-size:30px;line-height:1;filter:drop-shadow(0 2px 3px #0006)}
+.find-pin{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;border:3px solid #fff;box-shadow:0 1px 4px #0008;font-size:11px;font-weight:900;color:#fff;text-shadow:0 1px 2px #000A}
+
+/* 결과 */
+.rank{list-style:none;padding:0;margin:16px 0 0;display:grid;gap:8px;text-align:left}
+.rank li{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:var(--panel2)}
+.rank li.win{box-shadow:inset 0 0 0 2px var(--star)}
+.rank li.ghost{opacity:.8;border:1px dashed var(--line)}
+.rank .m{font-size:22px;width:28px;text-align:center;flex:none}
+.rank .nm{flex:1;min-width:0}
+.rank .nm b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rank .sc{text-align:right;font-variant-numeric:tabular-nums}
+.rank .sc b{display:block;font-size:16px}
+.palette{display:flex;gap:3px;margin-top:5px;flex-wrap:wrap}
+.palette i{width:14px;height:14px;border-radius:4px}
+.bigscore{font-size:44px;font-weight:900;font-variant-numeric:tabular-nums;margin:6px 0 0}
+.photos{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:12px}
+.photos img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px}
+.acts-col{display:grid;gap:8px;margin-top:16px}
+.acts-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.share-link{margin-top:10px}
+
+.countdown{position:fixed;inset:0;display:grid;place-items:center;z-index:25;pointer-events:none;font-size:110px;font-weight:900;color:var(--accent);text-shadow:0 4px 24px #0008}
+.countdown span{animation:cd .6s ease-out}
+@keyframes cd{from{transform:scale(2.2);opacity:0}40%{opacity:1}to{transform:scale(1)}}
+.confetti{position:fixed;inset:0;pointer-events:none;z-index:30;overflow:hidden}
+.confetti i{position:absolute;top:-20px;width:10px;height:14px;border-radius:2px;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+
+/* API 키 입력 화면 (맛집 지도와 동일) */
+.keysetup{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);z-index:40;padding:16px}
+.keysetup .box{max-width:460px;width:100%;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:24px;box-shadow:var(--shadow)}
+.keysetup h2{margin:0 0 8px}
+.keysetup p,.keysetup li{color:var(--muted);font-size:14px;line-height:1.6}
+.keysetup ol{padding-left:20px;margin:8px 0 16px}
+.keysetup a{color:var(--accent)}
+.keysetup .err{color:var(--danger);font-size:13px;margin-top:8px}
+.keysetup .search{display:flex;gap:6px}
+.keysetup input{flex:1;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);outline:none}
+
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--fg);color:var(--panel);padding:10px 16px;border-radius:12px;font-size:14px;z-index:50;box-shadow:var(--shadow);max-width:calc(100% - 32px);text-align:center}
+body.playing .toast{bottom:136px}
+
+/* 모바일 */
+@media (max-width:760px){
+  .setup-card{top:auto;left:0;right:0;bottom:0;width:auto;max-height:62dvh;border-radius:20px 20px 0 0}
+  .setup-card header{padding:14px 16px 10px}
+  .setup-body{padding:4px 16px 12px}
+  .setup-foot{padding:10px 16px calc(12px + env(safe-area-inset-bottom))}
+  .hud{top:8px;left:8px;right:8px;gap:6px;flex-wrap:wrap}
+  .hud .box{padding:8px 10px;border-radius:14px}
+  .target .sw{width:32px;height:32px}
+  .target .sub{display:none}
+  .progress{order:3;flex-basis:100%;flex-direction:row;justify-content:center;gap:10px;padding:6px 10px!important}
+  .progress .count{font-size:18px}
+  .dots i{width:11px;height:11px}
+  .timer{margin-left:auto}
+  .timer .t{font-size:19px}
+  body.playing #map{width:118px;height:118px;left:8px;bottom:calc(8px + env(safe-area-inset-bottom))}
+  .find{bottom:calc(18px + env(safe-area-inset-bottom))}
+  .find button{width:76px;height:76px;font-size:30px}
+  .card{padding:20px;border-radius:20px}
+  .wheel{width:120px;height:120px}
+}
+</style>
+</head>
+<body>
+
+<div class="stage">
+  <div id="map"></div>
+  <div id="pano"></div>
+
+  <!-- 설정 카드 -->
+  <section class="setup-card" id="setupCard">
+    <header>
+      <div class="brand">
+        <h1>🎨 <span>컬러</span> 헌트</h1>
+        <div class="tools">
+          <button class="icon-btn" type="button" data-howto>게임 방법</button>
+          <button class="icon-btn" type="button" id="keyBtn" title="Google Maps API 키 변경">API 키</button>
+        </div>
+      </div>
+      <div class="tagline">로드뷰를 돌아다니며 뽑힌 색과 비슷한 것을 <b>10개</b> 먼저 찾으면 승리!</div>
+      <div class="rainbow"></div>
+    </header>
+    <div class="setup-body" id="setupBody"></div>
+    <div class="setup-foot">
+      <button class="btn big" type="button" id="startBtn" disabled>🎲 색 뽑고 시작하기</button>
+    </div>
+  </section>
+
+  <!-- 게임 HUD -->
+  <div class="hud" id="hud"></div>
+  <div class="find"><button type="button" id="findBtn" aria-label="색 찾았다">🎯</button><span>찾았다!</span></div>
+  <div class="flash" id="flash" hidden></div>
+</div>
+
+<div class="overlay" id="overlay" hidden></div>
+<div class="snap" id="snap" hidden></div>
+<div class="countdown" id="countdown" hidden></div>
+
+<div class="keysetup" id="keySetup" hidden>
+  <form class="box" id="keyForm">
+    <h2>🔑 Google Maps API 키</h2>
+    <p>지도와 로드뷰는 Google Maps Platform에서 가져옵니다. 처음 한 번만 키를 입력하면 이 브라우저에 저장돼요. 같은 주소에서 맛집 지도에 넣은 키가 있으면 그대로 쓰입니다.</p>
+    <ol>
+      <li><a href="https://console.cloud.google.com/google/maps-apis/credentials" target="_blank" rel="noopener">Google Cloud 콘솔</a>에서 API 키 생성</li>
+      <li><b>Maps JavaScript API</b> 사용 설정 (지도·로드뷰)</li>
+      <li><b>Street View Static API</b> 사용 설정 (휴대폰·사파리에서 색 확인용)</li>
+      <li>키 제한 → HTTP 리퍼러에 이 페이지 주소 등록 (권장)</li>
+    </ol>
+    <div class="search">
+      <input id="keyInput" placeholder="AIza..." autocomplete="off" spellcheck="false" required>
+      <button class="btn" type="submit">시작</button>
+    </div>
+    <div class="err" id="keyErr" hidden></div>
+  </form>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script>
+// ---------------------------------------------------------------------------
+// 설정
+// ---------------------------------------------------------------------------
+// 배포용으로 키를 코드에 넣으려면 여기에 적으세요. (반드시 HTTP 리퍼러 제한을 걸 것)
+const API_KEY = "";
+// 맛집 지도에서 만든 Map ID(지도 스타일)를 그대로 쓰면 디자인이 통일돼요.
+const MAP_ID = "";
+// 맛집 지도와 같은 저장 이름이라, 같은 github.io 주소에서는 키를 다시 넣지 않아도 됩니다.
+const KEY_STORE = "foodmap.apiKey";
+const BEST_STORE = "colorhunt.best";
+const MUTE_STORE = "colorhunt.mute";
+const GOAL = 10;      // 찾아야 할 개수
+const PENALTY = 5;    // 틀렸을 때 더해지는 시간(초)
+const DEFAULT_CENTER = { lat: 37.5665, lng: 126.9780 };
+
+// 색 계열: 색상(hue) 범위와 최소 채도(minS). 하늘·가로수처럼 흔한 색은 채도 기준을 높였어요.
+const COLORS = [
+  { id: "red",    name: "빨강", hex: "#E53935", h: [345, 15],  minS: 0.40, level: 2, hint: "간판, 우체통, 신호등, 자동차, 소화전" },
+  { id: "orange", name: "주황", hex: "#FB8C00", h: [15, 42],   minS: 0.45, level: 2, hint: "간판, 공사 표지, 꼬깔콘, 벽돌, 택시" },
+  { id: "yellow", name: "노랑", hex: "#FDD835", h: [42, 68],   minS: 0.45, level: 1, hint: "차선, 스쿨버스, 간판, 볼라드, 택시" },
+  { id: "green",  name: "초록", hex: "#43A047", h: [70, 165],  minS: 0.40, level: 1, hint: "가로수, 간판, 마을버스, 펜스, 약국" },
+  { id: "blue",   name: "파랑", hex: "#1E88E5", h: [185, 250], minS: 0.50, level: 2, hint: "간판, 표지판, 버스, 트럭, 창문 (하늘은 잘 안 돼요)" },
+  { id: "purple", name: "보라", hex: "#8E24AA", h: [250, 295], minS: 0.28, level: 3, hint: "간판, 현수막, 꽃, 옷, 자동차" },
+  { id: "pink",   name: "분홍", hex: "#EC407A", h: [295, 345], minS: 0.30, level: 3, hint: "간판, 카페 외벽, 꽃, 현수막" },
+];
+const MIN_V = 0.25; // 이보다 어두우면 색으로 치지 않음
+
+// 출발지 추천
+const SPOTS = [
+  { name: "명동",       lat: 37.5609, lng: 126.9860 },
+  { name: "홍대",       lat: 37.5563, lng: 126.9236 },
+  { name: "성수",       lat: 37.5446, lng: 127.0557 },
+  { name: "강남역",     lat: 37.4979, lng: 127.0276 },
+  { name: "이태원",     lat: 37.5345, lng: 126.9946 },
+  { name: "익선동",     lat: 37.5743, lng: 126.9894 },
+  { name: "해운대",     lat: 35.1587, lng: 129.1604 },
+  { name: "전주 한옥마을", lat: 35.8150, lng: 127.1530 },
+];
+
+// ---------------------------------------------------------------------------
+// 상태
+// ---------------------------------------------------------------------------
+const state = {
+  phase: "setup",    // setup → roulette → intro → play → between → result
+  start: null,       // { pano, lat, lng, label }
+  mode: "solo",
+  names: ["나", "플레이어 2"],
+  limit: 300,        // 초, 0이면 무제한
+  color: null,
+  players: [],
+  turn: 0,
+  challenge: null,   // 도전장 링크로 들어왔을 때 { start, color, name, t, f, limit }
+  muted: storeGet(MUTE_STORE) === "1",
+};
+const turn = { found: [], used: new Set(), t0: 0, penalty: 0, timer: 0, busy: false };
+let map, pano, svService, coverage, AdvancedMarkerElement, SVPref, SVSource, startMarker;
+const findMarkers = [];
+const $ = (s) => document.querySelector(s);
+
+// ---------------------------------------------------------------------------
+// 저장소·유틸
+// ---------------------------------------------------------------------------
+function storeGet(k) { try { return localStorage.getItem(k); } catch { return null; } }
+function storeSet(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} }
+function esc(s) { return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+const isMobile = () => matchMedia("(max-width:760px)").matches;
+function fmtTime(sec) {
+  sec = Math.max(0, sec);
+  const m = Math.floor(sec / 60), s = Math.floor(sec % 60);
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
+let toastTimer;
+function toast(msg, ms = 2200) {
+  const t = $("#toast");
+  t.textContent = msg;
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (t.hidden = true), ms);
+}
+function showOverlay(html) { const o = $("#overlay"); o.innerHTML = html; o.hidden = false; o.scrollTop = 0; }
+function hideOverlay() { $("#overlay").hidden = true; }
+
+// ---------------------------------------------------------------------------
+// 색 판정
+// ---------------------------------------------------------------------------
+function hexToRgb(hex) {
+  const n = parseInt(hex.replace("#", "").slice(0, 6), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+function rgbToHex(r, g, b) { return "#" + [r, g, b].map((x) => Math.round(x).toString(16).padStart(2, "0")).join("").toUpperCase(); }
+function hsv(hex) {
+  const [r, g, b] = hexToRgb(hex).map((x) => x / 255);
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+  let h = 0;
+  if (d) {
+    if (max === r) h = ((g - b) / d) % 6;
+    else if (max === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+    h = (h * 60 + 360) % 360;
+  }
+  return { h, s: max ? d / max : 0, v: max };
+}
+const inHue = (h, [a, b]) => (a <= b ? h >= a && h < b : h >= a || h < b);
+function familyOf(hex) {
+  const c = hsv(hex);
+  if (c.v < MIN_V) return { label: "너무 어두운 색", c };
+  if (c.s < 0.2) return { label: c.v > 0.8 ? "흰색 계열" : "회색 계열", c };
+  const f = COLORS.find((x) => inHue(c.h, x.h));
+  return { label: `${f.name} 계열`, fam: f, c };
+}
+function judgeColor(hex, target) {
+  const r = familyOf(hex);
+  if (r.c.v < MIN_V) return { ok: false, why: "너무 어두워요" };
+  if (!inHue(r.c.h, target.h)) return { ok: false, why: `${r.label}이에요` };
+  if (r.c.s < target.minS) return { ok: false, why: "색이 너무 흐려요" };
+  return { ok: true };
+}
+// 계열 범위를 보여주는 그라데이션
+function rangeGradient(c) {
+  let [a, b] = c.h;
+  if (b < a) b += 360;
+  const stops = [];
+  for (let k = 0; k <= 6; k++) stops.push(`hsl(${(a + (b - a) * k / 6) % 360} 80% 52%)`);
+  return `linear-gradient(90deg,${stops.join(",")})`;
+}
+const stars = (n) => "★".repeat(n) + "☆".repeat(3 - n);
+
+// ---------------------------------------------------------------------------
+// 소리
+// ---------------------------------------------------------------------------
+let actx;
+function ensureAudio() { try { actx ||= new (window.AudioContext || window.webkitAudioContext)(); actx.resume && actx.resume(); } catch {} }
+function beep(f, d = 0.08, type = "sine", vol = 0.07) {
+  if (!actx || state.muted) return;
+  const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime;
+  o.type = type; o.frequency.value = f;
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  o.connect(g).connect(actx.destination);
+  o.start(t); o.stop(t + d);
+}
+const sfx = {
+  good() { beep(660, 0.1); setTimeout(() => beep(990, 0.14), 90); },
+  bad() { beep(180, 0.28, "square", 0.04); },
+  tick() { beep(520, 0.05, "triangle", 0.05); },
+  go() { beep(880, 0.25, "triangle", 0.07); },
+  win() { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => beep(f, 0.18, "triangle"), i * 120)); },
+};
+
+// ---------------------------------------------------------------------------
+// Google Maps 로딩 (맛집 지도와 같은 방식)
+// ---------------------------------------------------------------------------
+function getKey() {
+  const fromUrl = new URLSearchParams(location.search).get("key");
+  if (fromUrl) storeSet(KEY_STORE, fromUrl);
+  return API_KEY || fromUrl || storeGet(KEY_STORE);
+}
+function showKeySetup(message) {
+  $("#keySetup").hidden = false;
+  $("#keyInput").value = storeGet(KEY_STORE) || "";
+  $("#keyErr").hidden = !message;
+  $("#keyErr").textContent = message || "";
+  $("#keyInput").focus();
+}
+function loadMaps(key) {
+  return new Promise((resolve, reject) => {
+    window.gm_authFailure = () => {
+      storeSet(KEY_STORE, null);
+      showKeySetup("API 키 인증에 실패했습니다. 키와 사용 설정된 API(Maps JavaScript)를 확인하세요.");
+    };
+    window.__onMapsReady = resolve;
+    const s = document.createElement("script");
+    s.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&v=weekly&language=ko&region=KR&loading=async&callback=__onMapsReady`;
+    s.async = true;
+    s.onerror = () => reject(new Error("Google Maps 스크립트를 불러오지 못했습니다."));
+    document.head.appendChild(s);
+  });
+}
+
+async function init() {
+  readChallenge();
+  renderSetup();
+  const key = getKey();
+  if (!key) { showKeySetup(); return; }
+  try {
+    await loadMaps(key);
+    const [{ Map: GMap }, sv, marker] = await Promise.all([
+      google.maps.importLibrary("maps"),
+      google.maps.importLibrary("streetView"),
+      google.maps.importLibrary("marker"),
+    ]);
+    ({ AdvancedMarkerElement } = marker);
+    SVPref = sv.StreetViewPreference;
+    SVSource = sv.StreetViewSource;
+
+    map = new GMap($("#map"), {
+      center: DEFAULT_CENTER,
+      zoom: 15,
+      mapId: MAP_ID || "DEMO_MAP_ID",
+      colorScheme: "FOLLOW_SYSTEM",
+      clickableIcons: false,
+      mapTypeControl: false,
+      streetViewControl: false,
+      fullscreenControl: false,
+      gestureHandling: "greedy",
+    });
+    svService = new sv.StreetViewService();
+    coverage = new sv.StreetViewCoverageLayer(); // 로드뷰가 있는 길을 파란 선으로 표시
+    coverage.setMap(map);
+    pano = new sv.StreetViewPanorama($("#pano"), {
+      visible: false,
+      addressControl: false,      // 주소가 보이면 너무 쉬워져서 숨김
+      fullscreenControl: false,
+      motionTracking: false,
+      motionTrackingControl: false,
+      showRoadLabels: false,
+      enableCloseButton: false,
+      zoomControl: !isMobile(),
+      panControl: false,
+      linksControl: true,
+      clickToGo: true,
+    });
+    map.setStreetView(pano); // 미니맵에 내 위치(페그맨) 표시
+    pano.addListener("position_changed", () => {
+      if (state.phase !== "play") return;
+      const p = pano.getPosition();
+      if (p) map.panTo(p);
+    });
+    map.addListener("click", (e) => { if (state.phase === "setup") pickStart(e.latLng); });
+
+    if (state.challenge) pickStart(state.challenge.start, true);
+  } catch (e) {
+    console.error(e);
+    showKeySetup(e.message);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 1단계: 출발지 고르기
+// ---------------------------------------------------------------------------
+async function pickStart(latLng, fromChallenge) {
+  if (!svService) return;
+  state.startLoading = true;
+  renderSetup();
+  try {
+    const { data } = await svService.getPanorama({
+      location: latLng,
+      radius: 150,
+      preference: SVPref ? SVPref.NEAREST : "nearest",
+      sources: [SVSource ? SVSource.OUTDOOR : "outdoor"],
+    });
+    const loc = data.location;
+    state.start = { pano: loc.pano, lat: loc.latLng.lat(), lng: loc.latLng.lng(), label: loc.shortDescription || loc.description || "" };
+    if (!startMarker) {
+      const el = document.createElement("div");
+      el.className = "start-pin";
+      el.textContent = "🚩";
+      startMarker = new AdvancedMarkerElement({ map, position: loc.latLng, content: el, title: "출발", zIndex: 10 });
+    } else {
+      startMarker.position = loc.latLng;
+      startMarker.map = map;
+    }
+    map.panTo(loc.latLng);
+    if (map.getZoom() < 16) map.setZoom(16);
+  } catch (e) {
+    toast(fromChallenge ? "도전장의 출발 장소에서 로드뷰를 찾지 못했어요. 다른 곳을 골라 주세요." : "여기엔 로드뷰가 없어요. 파란 선 위를 눌러 보세요.");
+  } finally {
+    state.startLoading = false;
+    renderSetup();
+  }
+}
+
+function useMyLocation() {
+  if (!navigator.geolocation) return toast("이 브라우저는 위치를 지원하지 않아요.");
+  navigator.geolocation.getCurrentPosition(
+    (p) => pickStart({ lat: p.coords.latitude, lng: p.coords.longitude }),
+    () => toast("위치 권한이 없어 내 주변을 찾을 수 없어요."),
+    { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 }
+  );
+}
+
+function renderSetup() {
+  const s = state, ch = s.challenge;
+  const chColor = ch && COLORS.find((c) => c.id === ch.color);
+  const startBox = s.startLoading
+    ? `<div class="start-box"><span class="e">⏳</span><span>로드뷰를 찾는 중…</span></div>`
+    : s.start
+      ? `<div class="start-box ok"><span class="e">🚩</span><span><b>출발 장소 선택 완료</b><br><span class="sub">${esc(s.start.label || `${s.start.lat.toFixed(4)}, ${s.start.lng.toFixed(4)}`)}</span></span></div>`
+      : `<div class="start-box"><span class="e">👆</span><span>지도에서 <b>파란 선</b>(로드뷰가 있는 길)을 눌러 주세요.</span></div>`;
+  const names = s.mode === "solo"
+    ? `<div class="names"><div class="row"><span class="pn">🙂</span><input class="field" data-name="0" maxlength="12" value="${esc(s.names[0])}" placeholder="내 이름"></div></div>`
+    : `<div class="names">${s.names.map((n, i) => `<div class="row"><span class="pn">${i + 1}</span>
+        <input class="field" data-name="${i}" maxlength="12" value="${esc(n)}" placeholder="플레이어 ${i + 1}">
+        ${s.names.length > 2 ? `<button type="button" data-del="${i}" aria-label="삭제">×</button>` : ""}</div>`).join("")}
+        ${s.names.length < 4 ? `<button class="btn ghost" type="button" data-add>＋ 플레이어 추가</button>` : ""}</div>
+        <p class="hint" style="margin:8px 0 0">한 기기로 차례대로 해요. 같은 장소·같은 색으로 가장 빨리 ${GOAL}개를 찾은 사람이 이겨요.</p>`;
+  $("#setupBody").innerHTML = `
+    ${ch ? `<div class="challenge">🔥 <b>${esc(ch.name)}</b>님의 도전장!<br>
+      ${chColor ? `<b>${chColor.name}</b> ` : ""}${ch.f >= GOAL ? `${GOAL}개를 <b>${fmtTime(ch.t)}</b> 만에` : `${ch.f}개를`} 찾았어요. 이길 수 있을까요?<br>
+      <span class="sub">출발 장소와 색은 도전장과 똑같이 정해져 있어요.</span></div>` : ""}
+    <div class="step">
+      <h3><span class="n">1</span>출발 장소</h3>
+      ${ch ? "" : `<div class="chips">${SPOTS.map((p, i) => `<button class="chip" type="button" data-spot="${i}">${p.name}</button>`).join("")}
+        <button class="chip" type="button" data-random>🎲 아무 데나</button><button class="chip" type="button" data-here>📍 내 주변</button></div>`}
+      ${startBox}
+    </div>
+    <div class="step">
+      <h3><span class="n">2</span>누가 하나요?</h3>
+      <div class="seg" role="group">
+        <button type="button" data-mode="solo" aria-pressed="${s.mode === "solo"}">🙋 혼자</button>
+        <button type="button" data-mode="multi" aria-pressed="${s.mode === "multi"}">👥 같이 (2~4명)</button>
+      </div>
+      ${names}
+    </div>
+    <div class="step">
+      <h3><span class="n">3</span>제한 시간</h3>
+      <div class="seg" role="group">${[[180, "3분"], [300, "5분"], [600, "10분"], [0, "없음"]].map(([v, l]) =>
+        `<button type="button" data-limit="${v}" aria-pressed="${s.limit === v}" ${ch ? "disabled" : ""}>${l}</button>`).join("")}</div>
+      <p class="hint" style="margin:8px 0 0">시간 안에 ${GOAL}개를 못 찾으면 찾은 개수가 많은 사람이 이겨요.</p>
+    </div>`;
+  $("#startBtn").disabled = !s.start || s.startLoading;
+}
+
+// ---------------------------------------------------------------------------
+// 2단계: 색 뽑기 룰렛
+// ---------------------------------------------------------------------------
+function startGame() {
+  if (!state.start) return;
+  ensureAudio();
+  const names = state.mode === "solo" ? [state.names[0]] : state.names;
+  state.players = names.map((n, i) => ({ name: (n || "").trim() || (state.mode === "solo" ? "나" : `플레이어 ${i + 1}`), found: 0, time: 0, penalty: 0, finds: [] }));
+  state.turn = 0;
+  const fixed = state.challenge && COLORS.find((c) => c.id === state.challenge.color);
+  roulette(fixed || COLORS[Math.floor(Math.random() * COLORS.length)]);
+}
+
+function roulette(target) {
+  state.phase = "roulette";
+  state.color = target;
+  showOverlay(`<div class="card center">
+    <div class="sub">이번 판의 색은…</div>
+    <div class="wheel" id="wheel"></div>
+    <h2 id="wheelName">?</h2>
+    <div id="wheelMore" style="visibility:hidden">
+      <div class="range" style="background:${rangeGradient(target)}"></div>
+      <div class="sub">이 범위 안의 색이면 OK · 난이도 <span class="stars">${stars(target.level)}</span></div>
+      <p class="sub">예: ${esc(target.hint)}</p>
+      <button class="btn big" type="button" data-intro>좋아, 해보자!</button>
+    </div></div>`);
+  const order = COLORS.slice().sort(() => Math.random() - 0.5);
+  const seq = [];
+  const steps = 16 + Math.floor(Math.random() * 6);
+  for (let k = 0; k < steps; k++) seq.push(order[k % order.length]);
+  seq.push(target);
+  let i = 0, delay = 55;
+  const tick = () => {
+    if (state.phase !== "roulette") return;
+    const c = seq[i];
+    $("#wheel").style.background = c.hex;
+    $("#wheelName").textContent = c.name;
+    sfx.tick();
+    i++;
+    if (i < seq.length) { delay *= 1.13; setTimeout(tick, delay); return; }
+    $("#wheel").classList.add("land");
+    $("#wheelName").textContent = `${target.name} 계열`;
+    $("#wheelMore").style.visibility = "visible";
+    sfx.go();
+  };
+  tick();
+}
+
+const targetChip = () => `<span class="target-chip"><i style="background:${state.color.hex}"></i>${state.color.name} 계열 ${GOAL}개</span>`;
+
+// ---------------------------------------------------------------------------
+// 3단계: 차례 시작
+// ---------------------------------------------------------------------------
+function showTurnIntro() {
+  state.phase = "intro";
+  const p = state.players[state.turn], multi = state.players.length > 1;
+  showOverlay(`<div class="card center">
+    ${multi ? `<div class="sub">${state.turn + 1} / ${state.players.length}번째 차례</div><h2>${esc(p.name)} 차례!</h2>
+      <p class="sub" style="margin:0">다른 사람은 화면을 보지 마세요 😉</p>` : `<h2>준비됐나요?</h2>`}
+    ${targetChip()}
+    <ul class="rules">
+      <li>🎯 화면에서 <b>${state.color.name}</b>을 발견하면 <b>찾았다!</b>를 누르고 그 색을 콕 집어요</li>
+      <li>🚶 <b>한 지점에서 하나씩!</b> 길 위 화살표를 눌러 이동하면서 찾아요</li>
+      <li>❌ 다른 색을 고르면 <b>+${PENALTY}초</b></li>
+      ${state.limit ? `<li>⏱ 제한 시간 <b>${fmtTime(state.limit)}</b></li>` : ""}
+    </ul>
+    <button class="btn big" type="button" data-go>시작!</button></div>`);
+}
+
+function countdown(done) {
+  const el = $("#countdown");
+  let n = 3;
+  el.hidden = false;
+  const tick = () => {
+    if (n === 0) {
+      el.innerHTML = "<span>GO!</span>";
+      sfx.go();
+      setTimeout(() => { el.hidden = true; done(); }, 450);
+      return;
+    }
+    el.innerHTML = `<span>${n}</span>`;
+    sfx.tick();
+    n--;
+    setTimeout(tick, 650);
+  };
+  tick();
+}
+
+function beginTurn() {
+  state.phase = "play";
+  Object.assign(turn, { found: [], used: new Set(), t0: performance.now(), penalty: 0, busy: false });
+  clearFindMarkers();
+  coverage.setMap(null);
+  document.body.classList.add("playing");
+  map.setOptions({ zoomControl: false, gestureHandling: "greedy", keyboardShortcuts: false });
+  map.setCenter({ lat: state.start.lat, lng: state.start.lng });
+  map.setZoom(17);
+  pano.setPano(state.start.pano);
+  pano.setPov({ heading: 0, pitch: 0 });
+  pano.setZoom(1);
+  pano.setVisible(true);
+  renderHud();
+  tickTimer();
+  turn.timer = setInterval(tickTimer, 250);
+}
+
+const elapsed = () => (performance.now() - turn.t0) / 1000 + turn.penalty;
+
+function renderHud() {
+  const p = state.players[state.turn], c = state.color, multi = state.players.length > 1;
+  $("#hud").innerHTML = `
+    <div class="box target"><span class="sw" style="background:${c.hex}"></span>
+      <div><b>${c.name} 계열</b><span class="sub">${esc(c.hint)}</span></div></div>
+    <div class="box progress">
+      <div class="count" id="hudCount">${turn.found.length}<small> / ${GOAL}</small></div>
+      <div class="dots">${Array.from({ length: GOAL }, (_, k) => {
+        const f = turn.found[k];
+        return `<i class="${f ? "on" : ""}" style="${f ? `background:${f.hex}` : ""}"></i>`;
+      }).join("")}</div>
+    </div>
+    <div class="box timer">
+      ${multi ? `<div class="who">${esc(p.name)}</div>` : ""}
+      <div class="t" id="hudTime">0:00</div>
+      <div class="pen" id="hudPen">${turn.penalty ? `벌칙 +${turn.penalty}초` : ""}</div>
+      <div class="row">
+        <button class="icon-btn" type="button" data-mute title="소리">${state.muted ? "🔇" : "🔊"}</button>
+        <button class="icon-btn" type="button" data-quit>그만하기</button>
+      </div>
+    </div>`;
+}
+
+function tickTimer() {
+  if (state.phase !== "play") return;
+  const e = elapsed();
+  const el = $("#hudTime");
+  if (!el) return;
+  if (state.limit) {
+    const left = state.limit - e;
+    el.textContent = fmtTime(Math.ceil(left));
+    el.classList.toggle("warn", left <= 30);
+    if (left <= 0) endTurn("time");
+  } else {
+    el.textContent = fmtTime(e);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 4단계: 색 찾기
+// ---------------------------------------------------------------------------
+async function onFind() {
+  if (state.phase !== "play" || turn.busy) return;
+  ensureAudio();
+  const panoId = pano.getPano();
+  if (turn.used.has(panoId)) {
+    flash("bad", "이 지점은 이미 찾았어요", "길 위 화살표를 눌러 다른 곳으로 이동해서 찾아요!");
+    sfx.bad();
+    return;
+  }
+  turn.busy = true;
+  try {
+    if (window.EyeDropper) await pickWithEyedropper(panoId);
+    else await pickWithSnapshot(panoId);
+  } finally {
+    turn.busy = false;
+  }
+}
+
+// 데스크톱 크롬·엣지: 화면의 색을 스포이드로 바로 집어요.
+async function pickWithEyedropper(panoId) {
+  document.body.classList.add("picking"); // 정답 색 견본을 집는 꼼수 방지
+  toast("🎯 화면에서 그 색을 클릭하세요 (Esc로 취소)", 2600);
+  let res;
+  try {
+    res = await new EyeDropper().open();
+  } catch {
+    return; // 취소
+  } finally {
+    document.body.classList.remove("picking");
+    $("#toast").hidden = true;
+  }
+  judgeFind(res.sRGBHex, panoId, null);
+}
+
+// 휴대폰·사파리: 지금 보는 장면을 사진으로 받아서 탭으로 골라요. (Street View Static API)
+function loadImg(src, cors) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    if (cors) img.crossOrigin = "anonymous";
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = src;
+  });
+}
+
+async function pickWithSnapshot(panoId) {
+  const pov = pano.getPov(), zoom = pano.getZoom() || 1;
+  const fov = Math.max(10, Math.min(120, 180 / Math.pow(2, zoom)));
+  const box = $("#pano").getBoundingClientRect();
+  let w = 640, h = Math.round(640 * box.height / box.width);
+  if (h > 640) { h = 640; w = Math.round(640 * box.width / box.height); }
+  const url = `https://maps.googleapis.com/maps/api/streetview?size=${w}x${h}&pano=${encodeURIComponent(panoId)}`
+    + `&heading=${pov.heading.toFixed(1)}&pitch=${pov.pitch.toFixed(1)}&fov=${Math.round(fov)}&key=${encodeURIComponent(getKey())}`;
+  const snap = $("#snap");
+  snap.innerHTML = `<div class="cap">📸 장면을 찍는 중…</div>`;
+  snap.hidden = false;
+
+  let img = null, readable = true;
+  try { img = await loadImg(url, true); } catch {
+    try { img = await loadImg(url, false); readable = false; } catch {}
+  }
+  if (!img) {
+    snap.hidden = true;
+    toast("장면을 불러오지 못했어요. Google Cloud 콘솔에서 Street View Static API를 켜 주세요.", 3500);
+    return;
+  }
+
+  await new Promise((resolve) => {
+    snap.innerHTML = `
+      <div class="cap">${state.color.name}이 보이는 곳을 콕 눌러요<small>${readable ? "누른 곳의 색으로 판정해요" : "이 기기에선 자동 판정이 안 돼서 직접 확인해요"}</small></div>
+      <div class="frame"><canvas id="snapCanvas"></canvas><div class="ring" id="snapRing" hidden></div></div>
+      <div class="acts" id="snapActs"><button class="btn ghost" type="button" data-snap-cancel>취소</button></div>`;
+    const cv = $("#snapCanvas"), ctx = cv.getContext("2d", { willReadFrequently: true });
+    cv.width = img.naturalWidth; cv.height = img.naturalHeight;
+    ctx.drawImage(img, 0, 0);
+    // 화면에 꽉 차게 (비율 유지)
+    const sc = Math.min((innerWidth - 32) / cv.width, (innerHeight * 0.68) / cv.height, 1.6);
+    cv.style.width = `${cv.width * sc}px`;
+    cv.style.height = `${cv.height * sc}px`;
+    if (readable) { try { ctx.getImageData(0, 0, 1, 1); } catch { readable = false; } }
+    const close = () => { snap.hidden = true; snap.onclick = null; resolve(); };
+    snap.onclick = (e) => {
+      if (e.target.closest("[data-snap-cancel]")) return close();
+      if (e.target.closest("[data-snap-ok]")) { // 직접 확인 모드
+        judgeFind(state.color.hex, panoId, snap.dataset.thumb || null, true);
+        return close();
+      }
+      if (e.target !== cv) return;
+      const r = cv.getBoundingClientRect();
+      const x = Math.round((e.clientX - r.left) / r.width * cv.width);
+      const y = Math.round((e.clientY - r.top) / r.height * cv.height);
+      const ring = $("#snapRing");
+      ring.hidden = false;
+      ring.style.left = `${e.clientX - r.left}px`;
+      ring.style.top = `${e.clientY - r.top}px`;
+      if (!readable) {
+        snap.dataset.thumb = "";
+        $("#snapActs").innerHTML = `<button class="btn ghost" type="button" data-snap-cancel>취소</button>
+          <button class="btn" type="button" data-snap-ok>✅ ${state.color.name} 맞아요</button>`;
+        return;
+      }
+      const hex = sampleHex(ctx, x, y, 3);
+      const thumb = cropThumb(cv, x, y);
+      ring.style.background = hex;
+      setTimeout(() => { judgeFind(hex, panoId, thumb); close(); }, 180);
+    };
+  });
+}
+
+function sampleHex(ctx, x, y, r) {
+  const sx = Math.max(0, x - r), sy = Math.max(0, y - r);
+  const d = ctx.getImageData(sx, sy, r * 2 + 1, r * 2 + 1).data;
+  let R = 0, G = 0, B = 0, n = 0;
+  for (let k = 0; k < d.length; k += 4) { R += d[k]; G += d[k + 1]; B += d[k + 2]; n++; }
+  return rgbToHex(R / n, G / n, B / n);
+}
+function cropThumb(cv, x, y) {
+  try {
+    const s = 120, t = document.createElement("canvas");
+    t.width = t.height = 96;
+    t.getContext("2d").drawImage(cv, x - s / 2, y - s / 2, s, s, 0, 0, 96, 96);
+    return t.toDataURL("image/jpeg", 0.7);
+  } catch { return null; }
+}
+
+function judgeFind(hex, panoId, photo, honor) {
+  if (state.phase !== "play") return;
+  const r = honor ? { ok: true } : judgeColor(hex, state.color);
+  if (!r.ok) {
+    turn.penalty += PENALTY;
+    $("#hudPen").textContent = `벌칙 +${turn.penalty}초`;
+    tickTimer();
+    flash("bad", `앗, ${r.why}`, `+${PENALTY}초`, hex);
+    sfx.bad();
+    if (navigator.vibrate) navigator.vibrate([60, 40, 60]);
+    return;
+  }
+  turn.used.add(panoId);
+  const pos = pano.getPosition();
+  turn.found.push({ hex, photo, honor: !!honor, lat: pos.lat(), lng: pos.lng() });
+  addFindMarker(pos, hex, turn.found.length);
+  renderHud();
+  tickTimer();
+  sfx.good();
+  if (navigator.vibrate) navigator.vibrate(40);
+  if (turn.found.length >= GOAL) return endTurn("goal");
+  flash("good", `${turn.found.length} / ${GOAL} 찾았다!`, turn.found.length >= GOAL - 2 ? "거의 다 왔어요! 🔥" : "다른 곳으로 이동해서 계속!", hex);
+}
+
+let flashTimer;
+function flash(kind, title, sub, hex) {
+  const el = $("#flash");
+  el.className = `flash ${kind}`;
+  el.innerHTML = `<div class="big">${esc(title)}</div><div class="sub">${esc(sub || "")}</div>
+    ${hex ? `<div class="pair"><div><i style="background:${hex}"></i>내가 고른 색</div><div><i style="background:${rangeGradient(state.color)}"></i>${state.color.name} 계열</div></div>` : ""}`;
+  el.hidden = false;
+  el.style.animation = "none"; void el.offsetWidth; el.style.animation = "";
+  clearTimeout(flashTimer);
+  flashTimer = setTimeout(() => (el.hidden = true), kind === "bad" ? 1800 : 1300);
+}
+
+function addFindMarker(pos, hex, n) {
+  const el = document.createElement("div");
+  el.className = "find-pin";
+  el.style.background = hex;
+  el.textContent = n;
+  findMarkers.push(new AdvancedMarkerElement({ map, position: pos, content: el, zIndex: 20 + n }));
+}
+function clearFindMarkers() { findMarkers.forEach((m) => (m.map = null)); findMarkers.length = 0; }
+
+// ---------------------------------------------------------------------------
+// 5단계: 차례 끝 → 결과
+// ---------------------------------------------------------------------------
+function endTurn(reason) {
+  if (state.phase !== "play") return;
+  clearInterval(turn.timer);
+  state.phase = "between";
+  const p = state.players[state.turn];
+  Object.assign(p, {
+    found: turn.found.length,
+    time: Math.min(elapsed(), state.limit || Infinity),
+    penalty: turn.penalty,
+    finds: turn.found.slice(),
+    reason,
+  });
+  $("#flash").hidden = true;
+  $("#snap").hidden = true;
+  pano.setVisible(false);
+  document.body.classList.remove("playing");
+  map.setOptions({ zoomControl: true });
+  fitFinds(p.finds);
+
+  const last = state.turn === state.players.length - 1;
+  if (reason === "goal") { sfx.win(); confetti(); } else sfx.bad();
+  const title = reason === "goal" ? `🎉 ${GOAL}개 완료!` : reason === "time" ? "⏱ 시간 끝!" : "🏳️ 그만했어요";
+  if (state.players.length === 1) return showResult(title);
+  showOverlay(`<div class="card center">
+    <div class="sub">${esc(p.name)}</div><h2>${title}</h2>
+    <div class="bigscore">${p.found >= GOAL ? fmtTime(p.time) : `${p.found}개`}</div>
+    <div class="sub">${p.found}개 찾음${p.penalty ? ` · 벌칙 +${p.penalty}초 포함` : ""}</div>
+    ${paletteHtml(p.finds)}
+    <button class="btn big" type="button" ${last ? "data-results" : "data-next"}>${last ? "🏆 결과 보기" : `다음: ${esc(state.players[state.turn + 1].name)} 차례 →`}</button></div>`);
+}
+
+function fitFinds(finds) {
+  const b = new google.maps.LatLngBounds();
+  b.extend({ lat: state.start.lat, lng: state.start.lng });
+  finds.forEach((f) => b.extend({ lat: f.lat, lng: f.lng }));
+  if (finds.length) map.fitBounds(b, 80); else map.setCenter({ lat: state.start.lat, lng: state.start.lng });
+}
+
+const paletteHtml = (finds) => finds.length
+  ? `<div class="palette" style="justify-content:center;margin-top:12px">${finds.map((f) => `<i style="background:${f.hex};width:22px;height:22px;border-radius:6px"></i>`).join("")}</div>` : "";
+const score = (p) => (p.found >= GOAL ? `${fmtTime(p.time)}` : `${p.found}개`);
+// 많이 찾은 사람이 앞. 둘 다 10개를 채웠을 때만 시간으로 가림 (중간에 그만둔 사람이 이득 보지 않게)
+const better = (a, b) => b.found - a.found || (a.found >= GOAL ? a.time - b.time : 0);
+
+function showResult(soloTitle) {
+  state.phase = "result";
+  const ranked = state.players.slice().sort(better);
+  const solo = state.players.length === 1;
+  const me = state.players[0];
+  const ch = state.challenge;
+  let html;
+
+  if (solo) {
+    const bests = loadBests();
+    const prev = bests[state.color.id];
+    let bestNote = "";
+    if (me.found >= GOAL) {
+      if (!prev || me.time < prev) { bests[state.color.id] = me.time; storeSet(BEST_STORE, JSON.stringify(bests)); bestNote = prev ? `🏅 최고 기록 경신! (이전 ${fmtTime(prev)})` : "🏅 첫 기록이에요!"; }
+      else bestNote = `최고 기록 ${fmtTime(prev)}`;
+    } else if (prev) bestNote = `${state.color.name} 최고 기록 ${fmtTime(prev)}`;
+    let vs = "";
+    if (ch) {
+      const win = better(me, { found: ch.f, time: ch.t }) < 0;
+      vs = `<ul class="rank">${[[me, true], [{ name: ch.name, found: ch.f, time: ch.t, finds: [] }, false]]
+        .sort((a, b) => better(a[0], b[0]))
+        .map(([p, mine], i) => `<li class="${i === 0 ? "win" : ""} ${mine ? "" : "ghost"}"><span class="m">${i === 0 ? "🥇" : "🥈"}</span>
+          <div class="nm"><b>${esc(p.name)}${mine ? " (나)" : ""}</b><span class="sub">${p.found}개</span></div><div class="sc"><b>${score(p)}</b></div></li>`).join("")}</ul>
+        <p style="margin:10px 0 0;font-weight:700">${win ? "🔥 도전 성공! 이겼어요!" : "아쉬워요, 다시 도전해 볼까요?"}</p>`;
+    }
+    const photos = me.finds.filter((f) => f.photo);
+    html = `<div class="card center">
+      <h2>${soloTitle}</h2>
+      ${targetChip()}
+      <div class="bigscore">${score(me)}</div>
+      <div class="sub">${me.found}개 찾음${me.penalty ? ` · 벌칙 +${me.penalty}초 포함` : ""}</div>
+      ${bestNote ? `<p class="sub" style="margin:6px 0 0">${bestNote}</p>` : ""}
+      ${photos.length ? `<div class="photos">${photos.map((f) => `<img src="${f.photo}" alt="">`).join("")}</div>` : paletteHtml(me.finds)}
+      ${vs}
+      ${actionsHtml(true)}</div>`;
+  } else {
+    const w = ranked[0];
+    const tie = ranked[1] && better(ranked[0], ranked[1]) === 0;
+    html = `<div class="card center">
+      <div class="sub">${state.color.name} 계열 ${GOAL}개 찾기</div>
+      <h2>${tie ? "🤝 무승부!" : `🏆 ${esc(w.name)} 승리!`}</h2>
+      <ul class="rank">${ranked.map((p, i) => `
+        <li class="${i === 0 && !tie ? "win" : ""}"><span class="m">${["🥇", "🥈", "🥉", "4"][ranked.filter((q) => better(q, p) < 0).length]}</span>
+          <div class="nm"><b>${esc(p.name)}</b><div class="palette">${p.finds.map((f) => `<i style="background:${f.hex}"></i>`).join("")}</div></div>
+          <div class="sc"><b>${score(p)}</b><span class="sub">${p.found}개${p.penalty ? ` · +${p.penalty}초` : ""}</span></div></li>`).join("")}</ul>
+      ${actionsHtml(false)}</div>`;
+    sfx.win(); confetti();
+  }
+  showOverlay(html);
+}
+
+const actionsHtml = (solo) => `<div class="acts-col">
+  <div class="acts-row">
+    <button class="btn" type="button" data-again>🔁 같은 색 다시</button>
+    <button class="btn ghost" type="button" data-new>🎲 새 게임</button>
+  </div>
+  <button class="btn ghost" type="button" data-share>📨 ${solo ? "친구에게 도전장 보내기" : "1등 기록으로 도전장 보내기"}</button>
+  <div class="share-link" id="shareLink" hidden></div>
+  <button class="btn ghost" type="button" data-view>🗺️ 찾은 곳 지도로 보기</button></div>`;
+
+function loadBests() { try { return JSON.parse(storeGet(BEST_STORE)) || {}; } catch { return {}; } }
+
+function confetti() {
+  const box = document.createElement("div");
+  box.className = "confetti";
+  const cols = COLORS.map((c) => c.hex);
+  for (let k = 0; k < 70; k++) {
+    const i = document.createElement("i");
+    i.style.left = `${Math.random() * 100}%`;
+    i.style.background = cols[k % cols.length];
+    i.style.animationDuration = `${1.6 + Math.random() * 1.6}s`;
+    i.style.animationDelay = `${Math.random() * 0.5}s`;
+    box.appendChild(i);
+  }
+  document.body.appendChild(box);
+  setTimeout(() => box.remove(), 4000);
+}
+
+// ---------------------------------------------------------------------------
+// 도전장 링크
+// ---------------------------------------------------------------------------
+function shareUrl() {
+  const p = state.players.slice().sort(better)[0];
+  const u = new URL(location.href);
+  u.search = "";
+  u.searchParams.set("s", `${state.start.lat.toFixed(5)},${state.start.lng.toFixed(5)}`);
+  u.searchParams.set("c", state.color.id);
+  u.searchParams.set("L", String(state.limit));
+  u.searchParams.set("n", p.name);
+  u.searchParams.set("t", p.time.toFixed(1));
+  u.searchParams.set("f", String(p.found));
+  return u.toString();
+}
+async function share() {
+  const url = shareUrl();
+  const text = `🎨 컬러 헌트 도전장! ${state.color.name} ${GOAL}개, 나보다 빨리 찾을 수 있어?`;
+  if (navigator.share && isMobile()) {
+    try { await navigator.share({ title: "컬러 헌트", text, url }); return; } catch {}
+  }
+  let copied = false;
+  try { await navigator.clipboard.writeText(url); copied = true; } catch {}
+  const box = $("#shareLink");
+  box.hidden = false;
+  box.innerHTML = `<input class="field" readonly value="${esc(url)}"><div class="sub" style="margin-top:4px">${copied ? "링크를 복사했어요! 친구에게 보내 주세요." : "링크를 길게 눌러 복사해 주세요."}</div>`;
+  box.querySelector("input").select();
+}
+function readChallenge() {
+  const q = new URLSearchParams(location.search);
+  const s = q.get("s"), c = q.get("c");
+  if (!s || !c || !COLORS.some((x) => x.id === c)) return;
+  const [lat, lng] = s.split(",").map(Number);
+  if (!isFinite(lat) || !isFinite(lng)) return;
+  const L = Number(q.get("L"));
+  state.challenge = {
+    start: { lat, lng }, color: c,
+    name: (q.get("n") || "친구").slice(0, 12),
+    t: Number(q.get("t")) || 0, f: Math.min(GOAL, Number(q.get("f")) || 0),
+  };
+  if ([0, 180, 300, 600].includes(L)) state.limit = L;
+}
+
+// ---------------------------------------------------------------------------
+// 화면 전환
+// ---------------------------------------------------------------------------
+function backToSetup() {
+  hideOverlay();
+  const bb = $("#backBtn");
+  if (bb) bb.remove();
+  $("#setupCard").hidden = false;
+  clearFindMarkers();
+  state.phase = "setup";
+  coverage && coverage.setMap(map);
+  if (startMarker && state.start) { startMarker.map = map; map.panTo({ lat: state.start.lat, lng: state.start.lng }); map.setZoom(16); }
+  renderSetup();
+}
+function playAgainSameColor() {
+  state.players.forEach((p) => Object.assign(p, { found: 0, time: 0, penalty: 0, finds: [] }));
+  state.turn = 0;
+  hideOverlay();
+  showTurnIntro();
+}
+function showHowto() {
+  showOverlay(`<div class="card">
+    <h2>🎨 게임 방법</h2>
+    <ul class="rules">
+      <li>1️⃣ 지도에서 <b>출발 장소</b>를 골라요. 파란 선이 로드뷰가 있는 길이에요.</li>
+      <li>2️⃣ 룰렛이 <b>색 하나</b>를 랜덤으로 뽑아요. 비슷한 계열이면 다 인정!</li>
+      <li>3️⃣ 로드뷰에서 길 위 화살표를 눌러 이동하며 그 색을 찾아요. 간판, 차, 건물, 가게 등 뭐든 OK.</li>
+      <li>4️⃣ 발견하면 🎯 <b>찾았다!</b>를 누르고 그 색을 콕 집어요. 컴퓨터는 스포이드로, 휴대폰은 사진에서 탭해서 골라요.</li>
+      <li>🚶 한 지점에서는 하나만 인정돼요. 계속 이동하세요!</li>
+      <li>❌ 다른 색을 고르면 +${PENALTY}초 벌칙</li>
+      <li>🏆 <b>${GOAL}개를 가장 빨리</b> 찾은 사람이 승리! 친구에게 도전장 링크도 보낼 수 있어요.</li>
+    </ul>
+    <button class="btn big" type="button" data-close>알겠어요</button></div>`);
+}
+
+// ---------------------------------------------------------------------------
+// 이벤트
+// ---------------------------------------------------------------------------
+$("#setupBody").addEventListener("click", (e) => {
+  const t = (s) => e.target.closest(s);
+  let b;
+  if ((b = t("[data-spot]"))) { const p = SPOTS[Number(b.dataset.spot)]; return pickStart({ lat: p.lat, lng: p.lng }); }
+  if (t("[data-random]")) { const p = SPOTS[Math.floor(Math.random() * SPOTS.length)]; toast(`🎲 ${p.name}!`); return pickStart({ lat: p.lat, lng: p.lng }); }
+  if (t("[data-here]")) return useMyLocation();
+  if ((b = t("[data-mode]"))) { state.mode = b.dataset.mode; return renderSetup(); }
+  if ((b = t("[data-limit]"))) { state.limit = Number(b.dataset.limit); return renderSetup(); }
+  if (t("[data-add]")) { if (state.names.length < 4) state.names.push(`플레이어 ${state.names.length + 1}`); return renderSetup(); }
+  if ((b = t("[data-del]"))) { state.names.splice(Number(b.dataset.del), 1); return renderSetup(); }
+});
+$("#setupBody").addEventListener("input", (e) => {
+  const i = e.target.dataset.name;
+  if (i != null) state.names[Number(i)] = e.target.value;
+});
+$("#startBtn").addEventListener("click", startGame);
+document.querySelector("[data-howto]").addEventListener("click", showHowto);
+$("#findBtn").addEventListener("click", onFind);
+$("#hud").addEventListener("click", (e) => {
+  if (e.target.closest("[data-quit]")) return endTurn("quit");
+  if (e.target.closest("[data-mute]")) { state.muted = !state.muted; storeSet(MUTE_STORE, state.muted ? "1" : null); renderHud(); tickTimer(); }
+});
+$("#overlay").addEventListener("click", (e) => {
+  const t = (s) => e.target.closest(s);
+  if (t("[data-intro]")) return showTurnIntro();
+  if (t("[data-go]")) { hideOverlay(); return countdown(beginTurn); }
+  if (t("[data-next]")) { state.turn++; return showTurnIntro(); }
+  if (t("[data-results]")) return showResult();
+  if (t("[data-again]")) return playAgainSameColor();
+  if (t("[data-new]")) { state.challenge = null; history.replaceState(null, "", location.pathname); return backToSetup(); }
+  if (t("[data-share]")) return share();
+  if (t("[data-view]")) { hideOverlay(); toast("지도를 둘러본 뒤 아래 버튼으로 돌아가요"); return showViewBar(); }
+  if (t("[data-close]")) return hideOverlay();
+});
+function showViewBar() {
+  // 결과 지도를 보는 동안 설정 카드 대신 작은 버튼만 띄움
+  $("#setupCard").hidden = true;
+  const b = document.createElement("button");
+  b.className = "btn";
+  b.id = "backBtn";
+  b.textContent = "🏆 결과로 돌아가기";
+  b.style.cssText = "position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:6;box-shadow:var(--shadow)";
+  b.onclick = () => { b.remove(); $("#setupCard").hidden = false; $("#overlay").hidden = false; };
+  document.body.appendChild(b);
+}
+document.addEventListener("keydown", (e) => {
+  if (state.phase === "play" && (e.key === "f" || e.key === "F" || e.key === " ") && !e.target.closest("input")) { e.preventDefault(); onFind(); }
+});
+$("#keyBtn").addEventListener("click", () => showKeySetup());
+$("#keyForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const k = $("#keyInput").value.trim();
+  if (!k) return;
+  storeSet(KEY_STORE, k);
+  const url = new URL(location.href);
+  url.searchParams.delete("key");
+  location.replace(url.toString());
+});
+
+init();
+</script>
+</body>
+</html>
