@@ -182,7 +182,7 @@ nav a.go{background:var(--ink);color:#fff}
 <section id="design"><div class="wrap"><div class="eyebrow rv">Design System</div><h2 class="rv">따뜻한 먼지장미 컬러 시스템</h2>
 <p class="lead rv">부드러운 크림과 블러시 위에 진한 플럼 잉크로 글자를 올려 가독성을 지키고, 로즈로 포인트를 줘요.</p>
 <div class="tri">
-<div class="tf rv"><h3>• TYPEFACE</h3><p style="font-weight:900">Pretendard Bold</p><p style="font-weight:500">Pretendard Medium</p><p style="font-weight:300">Pretendard Light</p><div class="d" style="margin-top:14px">깔끔하고 가독성 좋은 고딕체예요. <b>제목은 굵게, 본문은 편하게</b> 위계를 나눴어요.</div></div>
+<div class="tf rv"><h3>• TYPEFACE</h3><p style="font-weight:900">Pretendard Bold</p><p style="font-weight:500">Pretendard Medium</p><p style="font-weight:300">Pretendard Light</p><p class="dfont">학교안심 둥근미소 Bold</p><div class="d" style="margin-top:14px">본문은 깔끔하고 가독성 좋은 Pretendard, 대제목은 둥글고 따뜻한 학교안심 둥근미소(눈누·OFL)예요. <b>제목은 굵게, 본문은 편하게</b> 위계를 나눴어요.</div></div>
 <div class="rv" style="--d:.1s"><h3>• REPRESENTATIVE COLOR</h3><div class="sws"><i style="background:#FAE8E5"></i><i style="background:#F0D3D4"></i><i style="background:#D6B8BC"></i><i style="background:#C9677B"></i></div><div class="hex">#FAE8E5 · #F0D3D4 · #D6B8BC · #C9677B</div><div class="d"><b>블러시 · 로즈 계열</b> - 따뜻함, 부드러움, 집밥의 포근함</div></div>
 <div class="rv" style="--d:.2s"><h3>• SUBCOLOR</h3><div class="sws"><i style="background:#EEE6DB"></i><i style="background:#A89BA0"></i><i style="background:#66575C"></i><i style="background:#352B30"></i></div><div class="hex">#EEE6DB · #A89BA0 · #66575C · #352B30</div><div class="d"><b>오트·플럼 계열</b> - 눈에 편한 배경과 또렷한 글자색</div></div>
 </div>
@@ -338,6 +338,12 @@ nav a:hover,nav a.on{color:var(--deep)}
 #whyhow .wh-h{font-size:clamp(22px,2.6vw,28px);font-weight:900;line-height:1.35;letter-spacing:-.02em;color:var(--rose);margin:0 0 8px}
 .wh-c p{font-size:15px;line-height:1.65;color:var(--taupe)}
 @media(max-width:900px){.wh-grid{grid-template-columns:1fr;gap:40px}}
+
+/* DISPLAY-FONT */
+@font-face{font-family:'Hakgyoansim Dunggeunmiso';src:url(fonts/HakgyoansimDunggeunmiso-B.woff2) format('woff2'),url(https://cdn.jsdelivr.net/gh/projectnoonnu/2408-5@1.0/HakgyoansimDunggeunmisoTTF-B.woff2) format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:'Hakgyoansim Dunggeunmiso';src:url(fonts/HakgyoansimDunggeunmiso-R.woff2) format('woff2'),url(https://cdn.jsdelivr.net/gh/projectnoonnu/2408-5@1.0/HakgyoansimDunggeunmisoTTF-R.woff2) format('woff2');font-weight:400;font-display:swap}
+main h1,main h2,#whyhow .wh-lab,.wh-key,.tf .dfont{font-family:'Hakgyoansim Dunggeunmiso','Pretendard',sans-serif!important;font-weight:700}
+.tf .dfont{font-size:22px;margin:6px 0;color:var(--taupe)}
 </style>
 <script>
 const $=(s,r=document)=>[...r.querySelectorAll(s)];
