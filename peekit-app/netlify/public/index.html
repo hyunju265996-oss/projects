@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<script async src="https://www.googletagmanager.com/gtm.js?id=GTM-WSDKFM76"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag() { dataLayer.push(arguments); }
+  gtag('js', new Date());
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PeeKit 사용 통계</title>
+<link rel="stylesheet" href="/mouse.css">
+</head>
+<body>
+<main>
+<h1>PeeKit 사용 통계</h1>
+<p>앱에서 사용 통계 공유를 켜면 앱 실행, 메모 작성, 펫 변경 횟수를 집계합니다.</p>
+<h2>마우스 움직임 보기</h2>
+<p>아래 칸에서 마우스를 움직이거나 클릭해 보세요. 지나간 칸은 파란색으로, 클릭한 칸에는 클릭 횟수가 표시돼요.</p>
+<div id="mouse-board" role="group" aria-label="마우스 동작 실습 영역"></div>
+<p id="mouse-status">이 화면에서 방문한 칸 0 / 9 · 클릭 0회</p>
+<p><small>태그 관리자에는 칸별 첫 방문과 클릭을 보냅니다. 정확한 마우스 좌표는 보내지 않아요.</small></p>
+</main>
+<script src="/mouse.js"></script>
+</body>
+</html>

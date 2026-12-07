@@ -1,0 +1,8 @@
+:root { font-family: "Malgun Gothic", sans-serif; color: #202d41; background: #f8fafc; }
+main { max-width: 40rem; margin: 3rem auto; padding: 0 1rem; }
+h2 { margin-top: 2.5rem; }
+p { line-height: 1.6; }
+#mouse-board { display: grid; grid-template-columns: repeat(3, 1fr); gap: .35rem; }
+#mouse-board button { min-height: 5rem; padding: .4rem; border: 1px solid #8195a8; border-radius: .5rem; font: inherit; color: inherit; background: white; }
+#mouse-board button.visited { background: #d5e8fa; }
+#mouse-board button:hover, #mouse-board button:focus-visible { outline: 2px solid #1b547b; outline-offset: -3px; }

@@ -10,5 +10,6 @@
 | 🎨 컬러 헌트 | `color/` | https://hyunju265996-oss.github.io/projects/color/ |
 | 🍳 모아쿡 | `moacook/` | 체험: https://moacook.onrender.com/ · 코드: https://github.com/hyunju265996-oss/moacook |
 | 🔖 PeeKit | `peekit/` | https://hyunju265996-oss.github.io/projects/peekit/ · 코드: https://github.com/hyunju265996-oss/peekit |
+| 🔖 PeeKit 수정본(0.3.4 기준) | `peekit-app/` | 소스와 웹 미리보기: `peekit-app/preview.html` · 변경점: `peekit-app/MY-CHANGES.md` |
 
 새 프로젝트는 폴더를 하나 만들고 그 안에 `index.html` 을 넣은 뒤, 맨 앞 `index.html` 목록에 카드를 하나 추가하면 돼요.

@@ -1,0 +1,10 @@
+[build]
+  command = ""
+  publish = "netlify/public"
+  functions = "netlify/functions"
+
+[build.environment]
+  ELECTRON_SKIP_BINARY_DOWNLOAD = "1"
+
+[functions]
+  node_bundler = "esbuild"

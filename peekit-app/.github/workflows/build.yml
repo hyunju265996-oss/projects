@@ -1,0 +1,199 @@
+# Windows 설치·실행 파일(.exe)과 macOS 설치 파일(.dmg)을 GitHub에서 자동으로 만든다.
+# Actions 탭에서 수동 실행하거나, v* 태그 또는 main의 앱 코드가 올라오면 실행된다.
+name: Build desktop app
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+    branches: ['main']
+    paths: ['src/**', 'electron/**', 'pet/**', 'build/**', 'package.json', 'package-lock.json', '.github/workflows/build.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Build desktop packages
+        run: npm run dist -- --publish never
+        env:
+          # 인증서 없이 빌드: Windows는 서명 안 함, macOS는 package.json의 identity "-" 로 임시(ad-hoc) 서명
+          CSC_IDENTITY_AUTO_DISCOVERY: ${{ runner.os == 'Windows' && 'false' || 'true' }}
+      - name: Verify Mac disk images and start the native package
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./package.json').version")
+          mount="$RUNNER_TEMP/peekit-mounted"
+          mkdir -p "$mount"
+          for arch in arm64 x64; do
+            hdiutil attach "dist/PeeKit-$version-mac-$arch.dmg" -readonly -nobrowse -mountpoint "$mount"
+            bundle="$mount/PeeKit.app/Contents"
+            cpu=$arch
+            if [[ "$cpu" == x64 ]]; then cpu=x86_64; fi
+            lipo "$bundle/MacOS/PeeKit" -verify_arch "$cpu"
+            test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$bundle/Info.plist")" = "$version"
+            if [[ "$cpu" == "$(uname -m)" ]]; then
+              profile=$(mktemp -d)
+              echo '{"notes":[],"settings":{"launchAtLogin":false}}' > "$profile/data.json"
+              MIKKANG_USER_DATA="$profile" "$bundle/MacOS/PeeKit" &
+              pid=$!
+              trap 'kill "$pid" 2>/dev/null || true' EXIT
+              for _ in {1..60}; do
+                kill -0 "$pid"
+                if node -e 'process.exit(require(process.argv[1]).settings.character ? 0 : 1)' "$profile/data.json"; then break; fi
+                sleep 1
+              done
+              node -e 'if (!require(process.argv[1]).settings.character) process.exit(1)' "$profile/data.json"
+              kill "$pid"
+              wait "$pid" || true
+              trap - EXIT
+            fi
+            hdiutil detach "$mount"
+          done
+      - name: Check Windows standalone startup and pet files after reopening
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $env:MIKKANG_USER_DATA = Join-Path $env:RUNNER_TEMP 'mikang-portable-smoke'
+          New-Item -ItemType Directory -Path $env:MIKKANG_USER_DATA | Out-Null
+          $state = Join-Path $env:MIKKANG_USER_DATA 'data.json'
+          '{"notes":[],"settings":{"launchAtLogin":false}}' | Set-Content -LiteralPath $state
+          $exe = (Resolve-Path -LiteralPath 'dist/PeeKit-Windows.exe').Path
+          $env:Path = "$env:SystemRoot\System32;$env:SystemRoot\System32\WindowsPowerShell\v1.0;$env:SystemRoot"
+          $launcher = Start-Process -FilePath $exe -WorkingDirectory $env:RUNNER_TEMP -WindowStyle Hidden -PassThru
+          $repeat = $null
+          try {
+            $started = $false
+            for ($attempt = 0; $attempt -lt 45; $attempt++) {
+              if ($launcher.HasExited) { throw "Standalone app exited with code $($launcher.ExitCode)" }
+              $saved = Get-Content -Raw -LiteralPath $state -ErrorAction SilentlyContinue | ConvertFrom-Json
+              if ($saved.settings.character -eq 'basic-memoring' -and $saved.settings.themePack -eq 'basic') { $started = $true; break }
+              Start-Sleep -Seconds 1
+            }
+            if (!$started) { throw 'Standalone app did not finish starting' }
+            $app = Get-CimInstance Win32_Process -Filter "ParentProcessId=$($launcher.Id)" |
+              Where-Object { $_.Name -eq 'PeeKit.exe' } | Select-Object -First 1
+            if (!$app.ExecutablePath) { throw 'Cannot locate the running app' }
+            $pets = Join-Path (Split-Path -Parent $app.ExecutablePath) 'resources/assets/species'
+            $repeat = Start-Process -FilePath $exe -WorkingDirectory $env:RUNNER_TEMP -WindowStyle Hidden -PassThru
+            if (!$repeat.WaitForExit(45000)) { throw 'Second launch did not return to the running app' }
+            if ($launcher.HasExited) { throw 'Second launch closed the running app' }
+            foreach ($id in @('basic-memoring', 'mono-cat', 'pastel-octopus', 'vintage-teddy', 'block-dino')) {
+              $folder = Join-Path $pets $id
+              $species = Get-Content -Raw -LiteralPath (Join-Path $folder 'species.json') | ConvertFrom-Json
+              if ($species.id -ne $id -or !(Test-Path -LiteralPath (Join-Path $folder $species.animations.idle.sheet))) {
+                throw "A second launch removed a pet: $id"
+              }
+            }
+          } finally {
+            if ($repeat -and !$repeat.HasExited) { Stop-Process -Id $repeat.Id }
+            Get-CimInstance Win32_Process -Filter "ParentProcessId=$($launcher.Id)" |
+              ForEach-Object { Stop-Process -Id $_.ProcessId -ErrorAction SilentlyContinue }
+            if (!$launcher.HasExited) { Stop-Process -Id $launcher.Id }
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PeeKit-${{ runner.os }}
+          path: |
+            dist/*.exe
+            dist/*.dmg
+          if-no-files-found: error
+
+  sync-root-downloads:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    concurrency:
+      group: main-desktop-downloads
+    env:
+      GIT_LFS_SKIP_SMUDGE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: PeeKit-*
+          path: ${{ runner.temp }}/desktop-artifacts
+      - name: Commit and push verified desktop files
+        shell: bash
+        run: |
+          source_paths=(.github/workflows/build.yml build electron package.json package-lock.json pet src)
+          if ! git diff --quiet "$GITHUB_SHA" HEAD -- "${source_paths[@]}"; then
+            echo "A newer app revision is already on main."
+            exit 0
+          fi
+
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git lfs install --local
+          artifacts="$RUNNER_TEMP/desktop-artifacts"
+          arm64=("$artifacts"/PeeKit-macOS/*-mac-arm64.dmg)
+          intel=("$artifacts"/PeeKit-macOS/*-mac-x64.dmg)
+          test "${#arm64[@]}" -eq 1 && test -s "${arm64[0]}"
+          test "${#intel[@]}" -eq 1 && test -s "${intel[0]}"
+          cp "$artifacts/PeeKit-Windows/PeeKit-Windows.exe" MikangMemo-Windows.exe
+          cp "${arm64[0]}" MikangMemo-macOS-AppleSilicon.dmg
+          cp "${intel[0]}" MikangMemo-macOS-Intel.dmg
+          git add -- MikangMemo-Windows.exe MikangMemo-macOS-AppleSilicon.dmg MikangMemo-macOS-Intel.dmg
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Sync desktop downloads for ${GITHUB_SHA:0:7}"
+
+          for attempt in 1 2 3; do
+            git fetch origin main
+            if ! git diff --quiet "$GITHUB_SHA" origin/main -- "${source_paths[@]}"; then
+              echo "A newer app revision is already on main."
+              exit 0
+            fi
+            git rebase origin/main
+            if git push origin HEAD:main; then exit 0; fi
+          done
+          exit 1
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: PeeKit-*
+          path: packages
+          merge-multiple: true
+      - name: Publish verified installers
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          title="PeeKit $GITHUB_REF_NAME"
+          if [[ "$GITHUB_REF_NAME" == "v0.2.3_notion" ]]; then
+            title="PeeKit 0.2.3_notion"
+            version="0.2.3"
+          fi
+          sed -e "s|DOWNLOAD_BASE|https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME|g" -e "s|VERSION|$version|g" .github/release-downloads.md > "$RUNNER_TEMP/release-notes.md"
+          cd packages
+          assets=("PeeKit-$version-windows-setup.exe" "PeeKit-Windows.exe"
+                  "PeeKit-$version-mac-arm64.dmg" "PeeKit-$version-mac-x64.dmg")
+          for file in "${assets[@]}"; do test -s "$file"; done
+          gh release create "$GITHUB_REF_NAME" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --verify-tag --title "$title" --notes-file "$RUNNER_TEMP/release-notes.md" --generate-notes
